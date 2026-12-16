@@ -13,7 +13,7 @@
     <header class="wrap">
       <a class="brand" href="#top"><img src="../src-tauri/icon-source.svg" width="48" height="48" alt=""><span>مارک‌داون‌خوان شهسوار<small dir="ltr">Markdown Reader 2500</small></span></a>
       <nav aria-label="منوی اصلی">
-        <a href="#features">امکانات</a><a href="#mermaid">نمودارها</a><a href="#download">دانلود</a><a href="#faq">سوالات متداول</a>
+        <a href="#features">امکانات</a><a href="#mermaid">نمودارها</a><a href="#latex">فرمول‌ها</a><a href="#download">دانلود</a><a href="#faq">سوالات متداول</a>
       </nav>
       <a class="github" href="https://github.com/raminmjj/shahsavar-markdown-reader-2500" dir="ltr"><i data-lucide="github"></i> GitHub <i data-lucide="arrow-up-right"></i></a>
     </header>
@@ -57,7 +57,7 @@
           <div><i data-lucide="sliders-horizontal"></i><h2>خواندن به سلیقهٔ شما</h2><p>تم روشن یا تیره، اندازهٔ نوشته و تراز دوطرفه را انتخاب کنید. برنامه تنظیماتتان را برای دفعهٔ بعد نگه می‌دارد.</p></div>
         </div>
       </section>
-      <section id="mermaid" class="wrap" aria-labelledby="mermaid-title">
+      <section id="mermaid" class="wrap demo-section" aria-labelledby="mermaid-title">
         <div>
           <h2 id="mermaid-title">از کد تا نمودار با <bdi>Mermaid</bdi></h2>
           <p>در این نمونه مسیر پرداخت یک سفارش را می‌بینید. متن یکی از گره‌ها را تغییر دهید یا یک مسیر تازه اضافه کنید تا نتیجه را همان‌جا ببینید.</p>
@@ -82,9 +82,30 @@
           </g>
         </svg>
       </section>
+      <section id="latex" class="wrap demo-section" aria-labelledby="latex-title">
+        <div>
+          <h2 id="latex-title">از کد تا فرمول با <bdi>LaTeX</bdi></h2>
+          <p>این انتگرال را ویرایش کنید یا فرمول خودتان را بنویسید. پیش‌نمایش با هر تغییر در همین صفحه به‌روز می‌شود.</p>
+          <button type="button" class="button primary demo-button" id="try-latex" aria-haspopup="dialog">ویرایش نمونهٔ فرمول <i data-lucide="arrow-up-left"></i></button>
+          <p class="hint">در برنامه، گزینهٔ «نمایش فرمول‌های <bdi>LaTeX</bdi>» را از «تنظیمات خواندن» روشن کنید. فرمول‌ها هم درون متن و هم در بلوک جداگانه، آفلاین نمایش داده می‌شوند.</p>
+        </div>
+        <figure class="formula-card">
+          <div class="formula-preview" dir="ltr">
+            <math display="block">
+              <msubsup><mo>∫</mo><mrow><mo>−</mo><mi>∞</mi></mrow><mi>∞</mi></msubsup>
+              <msup><mi>e</mi><mrow><mo>−</mo><msup><mi>x</mi><mn>2</mn></msup></mrow></msup>
+              <mspace width="0.17em"></mspace><mi mathvariant="normal">d</mi><mi>x</mi>
+              <mo>=</mo><msqrt><mi>π</mi></msqrt>
+            </math>
+          </div>
+          <figcaption>
+            <span>کد <bdi>LaTeX</bdi></span>
+            <code id="latex-source" dir="ltr">\int_{-\infty}^{\infty} e^{-x^2}\,\mathrm{d}x = \sqrt{\pi}</code>
+          </figcaption>
+        </figure>
+      </section>
       <section id="download" class="wrap downloads">
         <div><h2>دانلود مارک‌داون‌خوان شهسوار</h2><p>نسخهٔ <bdi class="version-number">0.8.0</bdi> برای کامپیوتر شما</p>
-          <p>فرمول‌های <bdi>LaTeX</bdi> در فایل Markdown، هم درون متن و هم در بلوک جداگانه، آفلاین نمایش داده می‌شوند. در «تنظیمات خواندن»، گزینهٔ «نمایش فرمول‌های <bdi>LaTeX</bdi>» را روشن کنید.</p>
           <p class="guide">سیستم‌عامل و بستهٔ مناسب پردازنده‌تان را انتخاب کنید. برای مک‌های سری M، بستهٔ Apple Silicon را بگیرید.</p>
           <a class="text-link" href="https://github.com/raminmjj/shahsavar-markdown-reader-2500/releases/latest">همهٔ فایل‌ها و کدهای صحت‌سنجی <i data-lucide="arrow-up-left"></i></a>
         </div>

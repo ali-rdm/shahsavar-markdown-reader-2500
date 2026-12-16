@@ -78,6 +78,12 @@ const diagramSample = [
   "    B -->|ناموفق| D[تلاش دوباره]",
   "```",
 ].join("\n");
+const latexSample = ["$$", document.querySelector("#latex-source")!.textContent, "$$"].join("\n");
+const previews = {
+  markdown: { source: sample, title: "متن خودتان را امتحان کنید", direction: "auto" },
+  mermaid: { source: diagramSample, title: "نمودار Mermaid را ویرایش کنید", direction: "ltr" },
+  latex: { source: latexSample, title: "فرمول LaTeX را ویرایش کنید", direction: "ltr" },
+};
 const renderStatus = document.querySelector<HTMLElement>("#render-status")!;
 let currentSample = sample;
 let session: AbortController | undefined;
@@ -88,15 +94,23 @@ function cancelPreview() {
   renderStatus.textContent = "";
 }
 
-async function renderDiagrams(signal: AbortSignal) {
-  renderStatus.textContent = "در حال رسم نمودار…";
+async function renderExtras(signal: AbortSignal, diagrams: boolean, formulas: boolean) {
+  renderStatus.textContent = "در حال آماده‌سازی پیش‌نمایش…";
   try {
-    const { showDiagrams } = await import("../src/diagrams");
+    const [diagramModule, mathModule] = await Promise.all([
+      diagrams ? import("../src/diagrams") : undefined,
+      formulas ? import("../src/math") : undefined,
+    ]);
     if (signal.aborted) return;
-    await showDiagrams(result, signal);
-    if (!signal.aborted) renderStatus.textContent = "";
+    mathModule?.renderFormulas(result);
+    await diagramModule?.showDiagrams(result, signal);
+    if (!signal.aborted) {
+      renderStatus.textContent = result.querySelector("[data-math]:not([data-math-rendered])")
+        ? "بعضی فرمول‌ها نمایش داده نشدند. دستور LaTeX و جداکننده‌ها را بررسی کنید."
+        : "";
+    }
   } catch {
-    if (!signal.aborted) renderStatus.textContent = "بارگذاری نمودار ممکن نشد. دوباره امتحان کنید.";
+    if (!signal.aborted) renderStatus.textContent = "بارگذاری پیش‌نمایش ممکن نشد. دوباره امتحان کنید.";
   }
 }
 
@@ -104,9 +118,11 @@ function refreshPreview() {
   cancelPreview();
   if (input.value.trim()) render(result, input.value);
   else result.textContent = "متن را در کادر مارک‌داون بنویسید یا بچسبانید.";
-  if (result.querySelector("[data-mermaid]")) {
+  const diagrams = Boolean(result.querySelector("[data-mermaid]"));
+  const formulas = Boolean(result.querySelector("[data-math]"));
+  if (diagrams || formulas) {
     session = new AbortController();
-    void renderDiagrams(session.signal);
+    void renderExtras(session.signal, diagrams, formulas);
   }
 }
 
@@ -116,15 +132,17 @@ function restoreSample() {
   input.select();
 }
 
-function openPreview(diagram: boolean) {
-  currentSample = diagram ? diagramSample : sample;
-  input.dir = diagram ? "ltr" : "auto";
-  document.querySelector("#try-title")!.textContent = diagram ? "نمودار Mermaid را ویرایش کنید" : "متن خودتان را امتحان کنید";
+function openPreview(kind: keyof typeof previews) {
+  const { source, title, direction } = previews[kind];
+  currentSample = source;
+  input.dir = direction;
+  document.querySelector("#try-title")!.textContent = title;
   dialog.showModal();
   restoreSample();
 }
-document.querySelector(".try")!.addEventListener("click", () => openPreview(false));
-document.querySelector("#try-mermaid")!.addEventListener("click", () => openPreview(true));
+document.querySelector(".try")!.addEventListener("click", () => openPreview("markdown"));
+document.querySelector("#try-mermaid")!.addEventListener("click", () => openPreview("mermaid"));
+document.querySelector("#try-latex")!.addEventListener("click", () => openPreview("latex"));
 document.querySelector("#reset")!.addEventListener("click", restoreSample);
 document.querySelector(".close")!.addEventListener("click", () => dialog.close());
 dialog.addEventListener("close", () => {
