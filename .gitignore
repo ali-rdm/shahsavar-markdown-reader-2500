@@ -34,6 +34,7 @@
 /src/*
 !/src/*.ts
 !/src/*.css
+!/src/dejavu-sans-pdf-arabic.woff2
 
 !/src-tauri/
 /src-tauri/*

@@ -12,50 +12,65 @@
         <span dir="ltr">Shahsavar Markdown Reader 2500</span>
       </div>
       <div class="toolbar">
-        <button id="open-file" class="button primary" type="button">باز کردن فایل</button>
-        <button id="paste-text" class="button secondary" type="button">چسباندن متن</button>
-        <button id="open-recent" class="button secondary" type="button" aria-haspopup="dialog" hidden>فایل‌های اخیر</button>
-        <button id="toggle-contents" class="button secondary" type="button" aria-controls="document-contents" aria-expanded="false" hidden>فهرست مطالب</button>
+        <button id="open-file" class="button primary" type="button" data-en="Open file">باز کردن فایل</button>
+        <button id="paste-text" class="button secondary" type="button" data-en="Paste text">چسباندن متن</button>
+        <button id="open-recent" class="button secondary" type="button" aria-haspopup="dialog" hidden data-en="Recent files">فایل‌های اخیر</button>
+        <button id="toggle-contents" class="button secondary" type="button" aria-controls="document-contents" aria-expanded="false" hidden data-en="Contents">فهرست مطالب</button>
         <fieldset class="direction-control">
-          <legend class="visually-hidden">جهت متن سند</legend>
-          <label><input type="radio" name="direction" value="auto" checked /><span>خودکار</span></label>
+          <legend class="visually-hidden" data-en="Document direction">جهت متن سند</legend>
+          <label><input type="radio" name="direction" value="auto" checked /><span data-en="Auto">خودکار</span></label>
           <label><input type="radio" name="direction" value="rtl" /><span dir="ltr">RTL</span></label>
           <label><input type="radio" name="direction" value="ltr" /><span dir="ltr">LTR</span></label>
         </fieldset>
         <details id="reading-settings" class="reading-settings">
-          <summary class="button secondary">تنظیمات خواندن</summary>
+          <summary class="button secondary" data-en="Reading settings">تنظیمات خواندن</summary>
           <div class="settings-panel">
-            <label for="reading-theme">تم</label>
+            <label for="reading-theme" data-en="Theme">تم</label>
             <select id="reading-theme">
-              <option value="system">هماهنگ با سیستم</option>
-              <option value="light">روشن</option>
-              <option value="dark">تیره</option>
+              <option value="system" data-en="System">هماهنگ با سیستم</option>
+              <option value="light" data-en="Light">روشن</option>
+              <option value="dark" data-en="Dark">تیره</option>
             </select>
 
-            <label for="reading-alignment">تراز متن</label>
+            <label for="reading-alignment" data-en="Text alignment">تراز متن</label>
             <select id="reading-alignment">
-              <option value="start">پیروی از جهت متن</option>
-              <option value="right">راست‌چین</option>
-              <option value="left">چپ‌چین</option>
-              <option value="center">وسط‌چین</option>
-              <option value="justify">دوطرفه (Justify)</option>
+              <option value="start" data-en="Follow text direction">پیروی از جهت متن</option>
+              <option value="right" data-en="Align right">راست‌چین</option>
+              <option value="left" data-en="Align left">چپ‌چین</option>
+              <option value="center" data-en="Center">وسط‌چین</option>
+              <option value="justify" data-en="Justify">دوطرفه (Justify)</option>
             </select>
 
             <div class="font-size-setting">
-              <label for="reading-font-size">اندازهٔ فونت</label>
+              <label for="reading-font-size" data-en="Font size">اندازهٔ فونت</label>
               <output id="reading-font-value" for="reading-font-size">۱۷ پیکسل</output>
               <input id="reading-font-size" type="range" min="14" max="28" value="17" dir="ltr" />
             </div>
             <label class="diagram-setting">
               <input type="checkbox" id="reading-mermaid" />
-              نمایش نمودارهای Mermaid
+              <span data-en="Show Mermaid diagrams">نمایش نمودارهای Mermaid</span>
+            </label>
+            <label class="diagram-setting">
+              <input type="checkbox" id="reading-latex" />
+              <span data-en="Show LaTeX formulas">نمایش فرمول‌های LaTeX</span>
             </label>
           </div>
         </details>
-        <button id="open-about" class="button secondary" type="button" aria-label="دربارهٔ مارک‌داون‌خوان شهسوار" aria-haspopup="dialog" title="دربارهٔ مارک‌داون‌خوان شهسوار">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v2"/></svg>
-        </button>
-        <button id="open-update" class="button primary" type="button" aria-label="به‌روزرسانی" aria-haspopup="dialog" title="نسخهٔ جدید موجود است" hidden>
+        <details id="more-actions">
+          <summary class="button secondary" aria-label="گزینه‌های بیشتر" title="گزینه‌های بیشتر" data-en-label="More options" data-en-title="More options">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>
+          </summary>
+          <div class="more-panel">
+            <label for="interface-language" data-en="Interface language">زبان رابط</label>
+            <select id="interface-language">
+              <option value="fa" lang="fa">فارسی</option>
+              <option value="en" lang="en">English</option>
+            </select>
+            <button type="button" id="export-pdf" data-en="Save as PDF…" disabled>ذخیره به‌صورت PDF…</button>
+            <button type="button" id="open-about" aria-haspopup="dialog" data-en="About Shahsavar Markdown Reader">دربارهٔ مارک‌داون‌خوان شهسوار</button>
+          </div>
+        </details>
+        <button id="open-update" class="button primary" type="button" aria-label="به‌روزرسانی" data-en-label="Update available" aria-haspopup="dialog" title="نسخهٔ جدید موجود است" data-en-title="An update is available" hidden>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg>
         </button>
       </div>
@@ -64,17 +79,23 @@
     <main>
       <section id="welcome" class="welcome" aria-labelledby="welcome-title">
         <span class="welcome-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <h1 id="welcome-title">یک فایل مارک‌داون باز کنید</h1>
-        <p>فایل را به این پنجره بکشید یا روی «باز کردن فایل» بزنید.</p>
-        <button id="open-sample" class="button secondary" type="button">خواندن سند نمونه</button>
+        <h1 id="welcome-title" data-en="Open a Markdown file">یک فایل مارک‌داون باز کنید</h1>
+        <p data-en="Drop a file here or choose Open file.">فایل را به این پنجره بکشید یا روی «باز کردن فایل» بزنید.</p>
+        <button id="open-sample" class="button secondary" type="button" data-en="Read sample document">خواندن سند نمونه</button>
       </section>
       <section id="document" class="paper" aria-labelledby="document-name" hidden>
         <div class="document-bar">
           <span id="document-name" dir="auto"></span>
-          <button id="document-sample" class="quiet-button" type="button">سند نمونه</button>
+          <div class="document-actions">
+            <button id="save-pasted" class="quiet-button" type="button" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12l4 4v12a2 2 0 0 1-2 2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>
+              <span data-en="Save Markdown">ذخیرهٔ Markdown</span>
+            </button>
+            <button id="document-sample" class="quiet-button" type="button" data-en="Sample document">سند نمونه</button>
+          </div>
         </div>
         <div class="document-layout">
-          <nav id="document-contents" aria-label="فهرست مطالب" hidden>
+          <nav id="document-contents" aria-label="فهرست مطالب" data-en-label="Contents" hidden>
             <ol id="contents-list"></ol>
           </nav>
           <article id="preview" class="markdown" data-alignment="start"></article>
@@ -83,47 +104,47 @@
     </main>
 
     <div id="drop-overlay" class="drop-overlay" aria-hidden="true" hidden>
-      <div>فایل مارک‌داون را اینجا رها کنید</div>
+      <div data-en="Drop the Markdown file here">فایل مارک‌داون را اینجا رها کنید</div>
     </div>
     <p id="status" class="status" role="status" aria-atomic="true"></p>
 
     <dialog id="paste-dialog" aria-labelledby="paste-title">
       <form method="dialog">
-        <h2 id="paste-title">چسباندن متن مارک‌داون</h2>
+        <h2 id="paste-title" data-en="Paste Markdown text">چسباندن متن مارک‌داون</h2>
         <textarea id="markdown-input" dir="auto" aria-labelledby="paste-title"
-          placeholder="متن را اینجا بچسبانید…" autofocus required></textarea>
+          placeholder="متن را اینجا بچسبانید…" data-en-placeholder="Paste Markdown here…" autofocus required></textarea>
         <div class="dialog-actions">
-          <button class="button primary" value="show">نمایش متن</button>
-          <button class="button secondary" value="cancel" formnovalidate>انصراف</button>
+          <button class="button primary" value="show" data-en="Show text">نمایش متن</button>
+          <button class="button secondary" value="cancel" formnovalidate data-en="Cancel">انصراف</button>
         </div>
       </form>
     </dialog>
     <dialog id="about-dialog" aria-labelledby="about-title">
-      <h2 id="about-title">دربارهٔ مارک‌داون‌خوان شهسوار</h2>
+      <h2 id="about-title" data-en="About Shahsavar Markdown Reader">دربارهٔ مارک‌داون‌خوان شهسوار</h2>
       <p dir="ltr">Shahsavar Markdown Reader 2500</p>
-      <p>خوانندهٔ آفلاین و متن‌باز Markdown برای فارسی، انگلیسی و متن ترکیبی.</p>
+      <p data-en="An offline, open-source Markdown reader for Persian, English, and mixed text.">خوانندهٔ آفلاین و متن‌باز Markdown برای فارسی، انگلیسی و متن ترکیبی.</p>
       <dl>
-        <dt>نسخهٔ برنامه</dt><dd id="about-version"><bdi>—</bdi></dd>
-        <dt>نسخهٔ کامپایلر Rust</dt><dd id="about-rust" dir="ltr">—</dd>
-        <dt>نسخهٔ Tauri</dt><dd id="about-tauri" dir="ltr">—</dd>
-        <dt>سازنده</dt><dd><bdi>Ramin Alirezaee</bdi></dd>
-        <dt>وب‌سایت</dt><dd><a id="about-website" href="https://raminmjj.github.io/shahsavar-markdown-reader-2500/" target="_blank" rel="noopener noreferrer">وب‌سایت مارک‌داون‌خوان شهسوار</a></dd>
+        <dt data-en="App version">نسخهٔ برنامه</dt><dd id="about-version"><bdi>—</bdi></dd>
+        <dt data-en="Rust compiler">نسخهٔ کامپایلر Rust</dt><dd><bdi id="about-rust" dir="ltr">—</bdi></dd>
+        <dt data-en="Tauri version">نسخهٔ Tauri</dt><dd><bdi id="about-tauri" dir="ltr">—</bdi></dd>
+        <dt data-en="Created by">سازنده</dt><dd><bdi>Ramin Alirezaee</bdi></dd>
+        <dt data-en="Website">وب‌سایت</dt><dd><a id="about-website" href="https://raminmjj.github.io/shahsavar-markdown-reader-2500/" target="_blank" rel="noopener noreferrer" data-en="Shahsavar Markdown Reader website">وب‌سایت مارک‌داون‌خوان شهسوار</a></dd>
       </dl>
       <p id="about-build-status" role="status"></p>
       <p id="update-status" role="status"></p>
-      <a id="update-download" target="_blank" rel="noopener noreferrer" hidden>دانلود نسخهٔ جدید</a>
+      <a id="update-download" target="_blank" rel="noopener noreferrer" hidden data-en="Download the new version">دانلود نسخهٔ جدید</a>
       <form method="dialog" class="dialog-actions">
-        <button id="check-update" class="button secondary" type="button" disabled hidden>بررسی نسخهٔ جدید</button>
-        <button class="button secondary" autofocus>بستن</button>
+        <button id="check-update" class="button secondary" type="button" disabled hidden data-en="Check for updates">بررسی نسخهٔ جدید</button>
+        <button class="button secondary" autofocus data-en="Close">بستن</button>
       </form>
     </dialog>
     <dialog id="recent-dialog" aria-labelledby="recent-title">
-      <h2 id="recent-title">فایل‌های اخیر</h2>
-      <p id="recent-empty">هنوز فایلی باز نکرده‌اید.</p>
+      <h2 id="recent-title" data-en="Recent files">فایل‌های اخیر</h2>
+      <p id="recent-empty" data-en="No recent files yet.">هنوز فایلی باز نکرده‌اید.</p>
       <ol id="recent-files"></ol>
       <form method="dialog" class="dialog-actions">
-        <button id="clear-recent" type="button" class="button secondary">پاک کردن فهرست</button>
-        <button class="button secondary">بستن</button>
+        <button id="clear-recent" type="button" class="button secondary" data-en="Clear list">پاک کردن فهرست</button>
+        <button class="button secondary" data-en="Close">بستن</button>
       </form>
     </dialog>
     <input id="web-file-picker" type="file" accept=".md,.markdown" hidden />

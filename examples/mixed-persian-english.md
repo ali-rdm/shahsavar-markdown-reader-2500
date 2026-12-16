@@ -71,3 +71,11 @@ console.log(`Opening ${documentName}`);
 Unknown languages and unlabelled code stay readable.
 این بلوک بدون نام زبان است.
 ```
+
+## فرمول‌های LaTeX
+
+در تنظیمات خواندن، «نمایش فرمول‌های LaTeX» را فعال کنید. در این جمله، فرمول $E = mc^2$ کنار متن فارسی نمایش داده می‌شود.
+
+$$
+\int_0^1 x^2\,dx = \frac{1}{3}
+$$

@@ -19,7 +19,7 @@ test("Mermaid is opt-in and loads only for a matching fence, including after res
   const setting = page.locator("#reading-mermaid");
   await expect(setting).not.toBeChecked();
   await expect(page.locator("[data-mermaid] pre")).toBeVisible();
-  await page.locator("summary").click();
+  await page.locator("#reading-settings > summary").click();
   expect(requests).toEqual([]);
   await setting.check();
   await expect(page.locator(".diagram-viewport img")).toBeVisible({ timeout: 15000 });
@@ -32,7 +32,7 @@ test("Mermaid is opt-in and loads only for a matching fence, including after res
   expect(requests).toEqual([]);
   await openText(page, diagram);
   await expect(page.locator(".diagram-viewport img")).toBeVisible();
-  await page.locator("summary").click();
+  await page.locator("#reading-settings > summary").click();
   await setting.uncheck();
   await expect(page.locator("[data-mermaid] pre")).toBeVisible();
   await expect(page.locator(".diagram-viewer")).toHaveCount(0);
@@ -42,9 +42,9 @@ test("Mermaid is opt-in and loads only for a matching fence, including after res
 
 test("a broken diagram preserves source and does not block zoom, theme or export on the next one", async ({ page }) => {
   await page.goto("/");
-  await page.locator("summary").click();
+  await page.locator("#reading-settings > summary").click();
   await page.locator("#reading-mermaid").check();
-  await page.locator("summary").click();
+  await page.locator("#reading-settings > summary").click();
   await openText(page, "```mermaid\nnot-a-diagram\n```\n\n" + diagram);
   await expect(page.locator(".diagram-warning")).toBeVisible({ timeout: 15000 });
   await expect(page.locator("pre").first()).toBeVisible();
@@ -65,7 +65,7 @@ test("a broken diagram preserves source and does not block zoom, theme or export
     expect(file.suggestedFilename()).toBe("diagram." + format.toLowerCase());
     expect(await file.failure()).toBeNull();
   }
-  await page.locator("summary").click();
+  await page.locator("#reading-settings > summary").click();
   await page.locator("#reading-theme").selectOption("dark");
   await expect(image).toHaveAttribute("src", /%231f252e/);
   await expect(page.locator(".diagram-warning")).toHaveCount(1);

@@ -1,4 +1,5 @@
 import MarkdownIt from "markdown-it";
+import { tex } from "@mdit/plugin-tex";
 import hljs from "highlight.js/lib/common";
 import powershell from "highlight.js/lib/languages/powershell";
 
@@ -14,6 +15,17 @@ type RenderEnvironment = {
 };
 
 const markdown = new MarkdownIt({ html: false, linkify: true });
+const escape = markdown.utils.escapeHtml;
+markdown.use(tex, { delimiters: "all", render: escape });
+
+for (const type of ["math_inline", "math_block"]) {
+  markdown.renderer.rules[type] = (tokens, index) => {
+    const { content, markup } = tokens[index];
+    const closing = markup === "\\(" ? "\\)" : markup === "\\[" ? "\\]" : markup;
+    const display = type === "math_block" ? ' data-display-math' : "";
+    return `<bdi dir="ltr" data-math="${escape(content.trim())}"${display}><span>${escape(markup + content + closing)}</span></bdi>`;
+  };
+}
 const directionTokens = ["heading_open", "paragraph_open", "list_item_open", "th_open", "td_open"];
 
 for (const type of directionTokens) {
@@ -26,7 +38,7 @@ for (const type of directionTokens) {
       const state = environment as RenderEnvironment;
       const heading = tokens[index + 1].children ?? [];
       const text = heading.map((child) =>
-        child.type === "text" || child.type === "code_inline" || child.type === "image" ? child.content : "",
+        child.type === "text" || child.type === "code_inline" || child.type === "math_inline" || child.type === "image" ? child.content : "",
       ).join("");
       const slug = headingSlug(text);
       let counter = state.headingCounts.get(slug) ?? 0;
@@ -66,9 +78,9 @@ function renderCode(source: string, language: string, environment: RenderEnviron
     : markdown.utils.escapeHtml(source);
   const diagram = language === "mermaid" ? ' data-mermaid' : "";
   const previewControls = environment.markdownPreview && (language === "markdown" || language === "md")
-    ? `<div class="code-view-controls" role="group" aria-label="حالت نمایش بلوک Markdown">
-        <button type="button" class="copy-code" data-code-view="source" aria-pressed="true" aria-label="نمایش کد" title="نمایش کد">&lt;/&gt;</button>
-        <button type="button" class="copy-code" data-code-view="preview" aria-pressed="false" aria-label="پیش‌نمایش Markdown" title="پیش‌نمایش Markdown">
+    ? `<div class="code-view-controls" role="group" aria-label="حالت نمایش بلوک Markdown" data-en-label="Markdown block view">
+        <button type="button" class="copy-code" data-code-view="source" aria-pressed="true" aria-label="نمایش کد" title="نمایش کد" data-en-label="Show code" data-en-title="Show code">&lt;/&gt;</button>
+        <button type="button" class="copy-code" data-code-view="preview" aria-pressed="false" aria-label="پیش‌نمایش Markdown" title="پیش‌نمایش Markdown" data-en-label="Preview Markdown" data-en-title="Preview Markdown">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
       </div>` : "";
@@ -76,7 +88,7 @@ function renderCode(source: string, language: string, environment: RenderEnviron
     <div class="code-bar">
       <span>${markdown.utils.escapeHtml(language || "text")}</span>
       ${previewControls}
-      <button type="button" class="copy-code" data-code-index="${index}" dir="rtl">کپی کد</button>
+      <button type="button" class="copy-code" data-code-index="${index}" data-en="Copy code" dir="auto">کپی کد</button>
     </div>
     <pre tabindex="0"><code class="hljs">${contents}</code></pre>
   </div>\n`;

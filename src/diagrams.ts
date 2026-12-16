@@ -2,6 +2,7 @@ import mermaid from "mermaid";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import persianFont from "@fontsource-variable/vazirmatn/files/vazirmatn-arabic-wght-normal.woff2?inline";
 import "./diagrams.css";
+import { setLocalizedAttribute, setText, text } from "./interface-language";
 
 let sequence = 0;
 
@@ -54,7 +55,7 @@ function installViewer(block: HTMLElement, image: HTMLImageElement, svg: string,
   const bar = block.querySelector<HTMLElement>(".code-bar")!;
   const viewer = document.createElement("div");
   viewer.className = "diagram-viewer";
-  viewer.dir = "rtl";
+  viewer.dir = "auto";
   const tools = document.createElement("div");
   tools.className = "diagram-tools";
   const viewport = document.createElement("div");
@@ -65,14 +66,14 @@ function installViewer(block: HTMLElement, image: HTMLImageElement, svg: string,
   viewer.append(tools, viewport);
   const dialog = document.createElement("dialog");
   dialog.className = "diagram-dialog";
-  dialog.setAttribute("aria-label", "نمای بزرگ نمودار");
+  setLocalizedAttribute(dialog, "aria-label", "نمای بزرگ نمودار", "Expanded diagram");
 
-  function button(label: string, action: () => void, title = label) {
+  function button(label: string, action: () => void, fa: string, en: string) {
     const control = document.createElement("button");
     control.type = "button";
     control.textContent = label;
-    control.title = title;
-    control.setAttribute("aria-label", title);
+    setLocalizedAttribute(control, "title", fa, en);
+    setLocalizedAttribute(control, "aria-label", fa, en);
     control.addEventListener("click", action);
     tools.append(control);
     return control;
@@ -84,9 +85,9 @@ function installViewer(block: HTMLElement, image: HTMLImageElement, svg: string,
     image.style.width = `${zoom}%`;
     reset.textContent = `${zoom}%`;
   }
-  button("+", () => resize(zoom + 25), "بزرگ‌نمایی");
-  const reset = button("100%", () => resize(100), "اندازهٔ اولیه");
-  button("−", () => resize(zoom - 25), "کوچک‌نمایی");
+  button("+", () => resize(zoom + 25), "بزرگ‌نمایی", "Zoom in");
+  const reset = button("100%", () => resize(100), "اندازهٔ اولیه", "Reset zoom");
+  button("−", () => resize(zoom - 25), "کوچک‌نمایی", "Zoom out");
   viewport.addEventListener("wheel", event => {
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
@@ -97,15 +98,21 @@ function installViewer(block: HTMLElement, image: HTMLImageElement, svg: string,
     if (dialog.open) return dialog.close();
     dialog.append(viewer);
     dialog.showModal();
-    expand.textContent = "بازگشت";
-    expand.setAttribute("aria-label", "بازگشت");
+    setExpandLabel(true);
     expand.focus();
-  });
+  }, "تمام‌صفحه", "Full screen");
+  function setExpandLabel(expanded: boolean) {
+    const fa = expanded ? "بازگشت" : "تمام‌صفحه";
+    const en = expanded ? "Back" : "Full screen";
+    setText(expand, fa, en);
+    setLocalizedAttribute(expand, "aria-label", fa, en);
+    setLocalizedAttribute(expand, "title", fa, en);
+  }
+  setExpandLabel(false);
   dialog.onclose = () => {
     if (signal.aborted) return;
     block.append(viewer);
-    expand.textContent = "تمام‌صفحه";
-    expand.setAttribute("aria-label", "تمام‌صفحه");
+    setExpandLabel(false);
     expand.focus();
   };
   for (const format of ["svg", "png"] as const) {
@@ -114,21 +121,22 @@ function installViewer(block: HTMLElement, image: HTMLImageElement, svg: string,
       try {
         await exportImage(image, svg, format);
       } catch {
-        save.textContent = "خطای ذخیره";
-        setTimeout(() => { save.textContent = format.toUpperCase(); }, 2500);
+        setText(save, "خطای ذخیره", "Save failed");
+        setTimeout(() => { setText(save, format.toUpperCase(), format.toUpperCase()); }, 2500);
       } finally {
         save.disabled = false;
       }
-    }, `ذخیرهٔ ${format.toUpperCase()}`);
+    }, `ذخیرهٔ ${format.toUpperCase()}`, `Save ${format.toUpperCase()}`);
   }
   const toggle = document.createElement("button");
   toggle.className = "copy-code";
   toggle.type = "button";
-  toggle.textContent = "نمایش کد";
+  setText(toggle, "نمایش کد", "Show code");
   toggle.onclick = () => {
     viewer.hidden = !viewer.hidden;
     code.hidden = !viewer.hidden;
-    toggle.textContent = viewer.hidden ? "نمایش نمودار" : "نمایش کد";
+    if (viewer.hidden) setText(toggle, "نمایش نمودار", "Show diagram");
+    else setText(toggle, "نمایش کد", "Show code");
   };
   bar.insertBefore(toggle, bar.lastElementChild);
   code.hidden = true;
@@ -142,8 +150,7 @@ function installViewer(block: HTMLElement, image: HTMLImageElement, svg: string,
   }, { once: true });
 }
 
-export async function showDiagrams(preview: HTMLElement, signal: AbortSignal) {
-  const dark = document.documentElement.dataset.theme === "dark";
+async function prepareRenderer(dark: boolean) {
   mermaid.initialize({
     startOnLoad: false, securityLevel: "strict", suppressErrorRendering: true,
     htmlLabels: false, theme: dark ? "dark" : "default",
@@ -151,33 +158,62 @@ export async function showDiagrams(preview: HTMLElement, signal: AbortSignal) {
     fontFamily: '"Vazirmatn Variable", sans-serif',
   });
   await document.fonts.ready;
+}
+
+async function renderDiagram(block: HTMLElement, dark: boolean) {
+  const source = block.querySelector("pre code")!.textContent ?? "";
+  // Mermaid's sequence parser interprets semicolons in HTML entities as
+  // statement separators. Its numeric entities can represent generic types.
+  const definition = /^\s*sequenceDiagram\b/.test(source)
+    ? source.replace(/&lt;/g, "#60;").replace(/&gt;/g, "#62;")
+    : source;
+  const scratch = document.createElement("div");
+  scratch.className = "diagram-measure";
+  scratch.dir = "ltr";
+  document.body.append(scratch);
+  try {
+    const { svg } = await mermaid.render(`diagram-${++sequence}`, definition, scratch);
+    const data = prepareImage(svg, dark);
+    const image = new Image();
+    image.alt = block.previousElementSibling?.textContent?.slice(0, 100) || text("نمودار Mermaid", "Mermaid diagram");
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(data);
+    await image.decode();
+    return { image, data };
+  } finally {
+    scratch.remove();
+  }
+}
+
+export async function showDiagrams(preview: HTMLElement, signal: AbortSignal) {
+  const dark = document.documentElement.dataset.theme === "dark";
+  await prepareRenderer(dark);
   for (const block of preview.querySelectorAll<HTMLElement>("[data-mermaid]:not([hidden] *)")) {
     if (signal.aborted) return;
-    const source = block.querySelector("pre code")!.textContent ?? "";
-    const scratch = document.createElement("div");
-    scratch.className = "diagram-measure";
-    scratch.dir = "ltr";
-    document.body.append(scratch);
     try {
-      const { svg } = await mermaid.render(`diagram-${++sequence}`, source, scratch);
-      if (signal.aborted) return;
-      const data = prepareImage(svg, dark);
-      const image = new Image();
-      image.alt = block.previousElementSibling?.textContent?.slice(0, 100) || "نمودار Mermaid";
-      image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(data);
-      await image.decode();
+      const { image, data } = await renderDiagram(block, dark);
       if (!signal.aborted) installViewer(block, image, data, signal);
     } catch {
       if (signal.aborted) return;
       const warning = document.createElement("div");
       warning.className = "diagram-warning";
-      warning.dir = "rtl";
-      warning.textContent = "نمایش این نمودار ممکن نشد. ساختار کد Mermaid را بررسی کنید.";
+      warning.dir = "auto";
+      setText(warning, "نمایش این نمودار ممکن نشد. ساختار کد Mermaid را بررسی کنید.", "Could not render this diagram. Check its Mermaid syntax.");
       block.querySelector(".code-bar")!.after(warning);
       signal.addEventListener("abort", () => warning.remove(), { once: true });
-    } finally {
-      scratch.remove();
     }
     await new Promise(requestAnimationFrame);
+  }
+}
+
+export async function preparePrintDiagrams(blocks: NodeListOf<HTMLElement>) {
+  await prepareRenderer(false);
+  for (const block of blocks) {
+    try {
+      const { image } = await renderDiagram(block, false);
+      block.classList.add("pdf-diagram");
+      block.replaceChildren(image);
+    } catch {
+      // Keep the source in the PDF when a definition cannot be rendered.
+    }
   }
 }

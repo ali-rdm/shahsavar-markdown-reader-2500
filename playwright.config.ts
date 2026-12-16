@@ -5,6 +5,7 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:17342",
     channel: process.env.PLAYWRIGHT_CHANNEL,
+    locale: "fa-IR",
     viewport: { width: 1080, height: 780 },
   },
   webServer: {

@@ -137,7 +137,7 @@ input.addEventListener("input", () => {
   pendingRender = window.setTimeout(refreshPreview, /mermaid/i.test(input.value) ? 350 : 140);
 });
 
-const release = import.meta.env.VITE_RELEASE_TAG || "v0.7.0";
+const release = import.meta.env.VITE_RELEASE_TAG || "v0.8.0";
 const version = release.replace(/^v/, "");
 for (const label of document.querySelectorAll(".version-number")) label.textContent = version;
 

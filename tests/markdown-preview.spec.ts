@@ -33,6 +33,8 @@ test("Markdown blocks preview independently and preserve raw code", async ({ pag
 
 test("the About dialog exposes the maker and official project website", async ({ page }) => {
   await page.goto("/");
+  const more = page.locator("#more-actions > summary");
+  await more.click();
   const button = page.getByRole("button", { name: "دربارهٔ مارک‌داون‌خوان شهسوار" });
   await button.click();
   const dialog = page.getByRole("dialog", { name: "دربارهٔ مارک‌داون‌خوان شهسوار" });
@@ -40,7 +42,21 @@ test("the About dialog exposes the maker and official project website", async ({
   await expect(dialog.getByRole("link", { name: "وب‌سایت مارک‌داون‌خوان شهسوار" }))
     .toHaveAttribute("href", "https://raminmjj.github.io/shahsavar-markdown-reader-2500/");
   await expect(dialog.locator("dt")).toHaveCount(5);
+  const versionIds = ["#about-rust", "#about-tauri"];
+  for (const id of versionIds) {
+    await expect(dialog.locator(id)).toHaveCSS("direction", "ltr");
+    await expect(dialog.locator(`dd:has(> ${id})`)).toHaveCSS("direction", "rtl");
+  }
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(button).toBeFocused();
+  await expect(more).toBeFocused();
+
+  await more.click();
+  await page.getByLabel("زبان رابط").selectOption("en");
+  await page.getByRole("button", { name: "About Shahsavar Markdown Reader" }).click();
+  const englishDialog = page.getByRole("dialog", { name: "About Shahsavar Markdown Reader" });
+  for (const id of versionIds) {
+    await expect(englishDialog.locator(id)).toHaveCSS("direction", "ltr");
+    await expect(englishDialog.locator(`dd:has(> ${id})`)).toHaveCSS("text-align", "start");
+  }
 });

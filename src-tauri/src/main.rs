@@ -3,6 +3,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+mod pdf_export;
+
 struct PendingFile(Mutex<Option<PathBuf>>);
 
 fn is_markdown(path: &Path) -> bool {
@@ -79,12 +81,71 @@ async fn save_diagram(app: tauri::AppHandle, format: String, data: Vec<u8>) -> R
 }
 
 #[tauri::command]
+async fn save_pasted_markdown(app: tauri::AppHandle, source: String) -> Result<bool, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let destination = app
+        .dialog()
+        .file()
+        .set_file_name("pasted-text.md")
+        .add_filter("Markdown", &["md", "markdown"])
+        .blocking_save_file();
+    let Some(file) = destination else {
+        return Ok(false);
+    };
+    let path = file.into_path().map_err(|_| "invalid_path")?;
+    if !is_markdown(&path) {
+        return Err("unsupported_file".into());
+    }
+    std::fs::write(path, source.as_bytes()).map_err(|_| "write_failed")?;
+    Ok(true)
+}
+
+#[tauri::command]
 fn build_info(app: tauri::AppHandle) -> (String, &'static str, &'static str) {
     (
         app.package_info().version.to_string(),
         env!("SHAHSAVAR_RUSTC_VERSION"),
         tauri::VERSION,
     )
+}
+
+#[tauri::command]
+fn system_interface_language() -> &'static str {
+    if system_language_is_persian() {
+        "fa"
+    } else {
+        "en"
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn system_language_is_persian() -> bool {
+    use windows::Win32::{
+        Globalization::GetUserDefaultUILanguage, System::SystemServices::LANG_PERSIAN,
+    };
+
+    // The lower 10 bits of a LANGID identify its primary language.
+    let language = unsafe { GetUserDefaultUILanguage() };
+    u32::from(language & 0x03ff) == LANG_PERSIAN
+}
+
+#[cfg(target_os = "macos")]
+fn system_language_is_persian() -> bool {
+    objc2_foundation::NSLocale::preferredLanguages()
+        .firstObject()
+        .is_some_and(|language| locale_is_persian(&language.to_string()))
+}
+
+#[cfg(target_os = "linux")]
+fn system_language_is_persian() -> bool {
+    gtk::glib::language_names()
+        .first()
+        .is_some_and(|language| locale_is_persian(language.as_str()))
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn locale_is_persian(locale: &str) -> bool {
+    locale.split(['-', '_', '.', '@']).next() == Some("fa")
 }
 
 fn main() {
@@ -97,6 +158,9 @@ fn main() {
             launch_file,
             read_markdown,
             save_diagram,
+            save_pasted_markdown,
+            pdf_export::export_pdf,
+            system_interface_language,
             build_info
         ])
         .build(tauri::generate_context!())

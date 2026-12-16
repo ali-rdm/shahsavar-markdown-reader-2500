@@ -1,6 +1,7 @@
 import "@fontsource-variable/vazirmatn";
 import "highlight.js/styles/github-dark.css";
 import "./style.css";
+import "./pdf-print-font.css";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -13,6 +14,7 @@ import { headingSlug, renderMarkdown } from "./markdown";
 import { detectReadingDirections, type Direction } from "./reading-direction";
 import { setupReadingSettings } from "./reading-settings";
 import { setupReadingNavigation } from "./reading-navigation";
+import { initializeInterfaceLanguage, localize, setInterfaceLanguage, setLocalizedAttribute, setText, text } from "./interface-language";
 
 function byId<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
@@ -28,7 +30,10 @@ const pasteDialog = byId<HTMLDialogElement>("paste-dialog");
 const markdownInput = byId<HTMLTextAreaElement>("markdown-input");
 const fileInput = byId<HTMLInputElement>("web-file-picker");
 const dropOverlay = byId("drop-overlay");
+const savePasted = byId<HTMLButtonElement>("save-pasted");
+const exportPdf = byId<HTMLButtonElement>("export-pdf");
 const desktop = isTauri();
+await initializeInterfaceLanguage(desktop);
 const navigation = setupReadingNavigation(preview, desktop, openPath);
 const applicationTitle = document.title;
 type MarkdownFile = [filename: string, source: string];
@@ -38,13 +43,25 @@ let codeBlocks: string[] = [];
 let documentRequest = 0;
 let statusTimer: number | undefined;
 let browserDragDepth = 0;
+let pastedSource: string | undefined;
+let pdfExportInProgress = false;
 
-const settings = setupReadingSettings(preview, refreshDiagrams);
+const settings = setupReadingSettings(preview, refreshDiagrams, refreshMath);
 let diagramSession: AbortController | undefined;
 let diagramRender = Promise.resolve();
 
 function afterPaint() {
   return new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+}
+
+function refreshMath() {
+  preview.toggleAttribute("data-show-math", settings.latex);
+  if (!settings.latex || !preview.querySelector("[data-math]:not([data-math-rendered], [hidden] *)")) return;
+  void afterPaint().then(async () => {
+    if (!settings.latex || !preview.querySelector("[data-math]:not([data-math-rendered], [hidden] *)")) return;
+    const { renderFormulas } = await import("./math");
+    if (settings.latex) renderFormulas(preview);
+  }).catch(() => notify(text("بارگذاری نمایشگر فرمول ممکن نشد.", "Could not load the formula renderer."), true));
 }
 
 function refreshDiagrams() {
@@ -61,7 +78,7 @@ function refreshDiagrams() {
       const { showDiagrams } = await import("./diagrams");
       if (!signal.aborted) await showDiagrams(preview, signal);
     } catch {
-      if (!signal.aborted) notify("بارگذاری نمایشگر نمودار ممکن نشد. کد اصلی نمایش داده می‌شود.", true);
+      if (!signal.aborted) notify(text("بارگذاری نمایشگر نمودار ممکن نشد. کد اصلی نمایش داده می‌شود.", "Could not load the diagram renderer. Showing the source code instead."), true);
     }
   });
 }
@@ -93,9 +110,17 @@ function showDocument(source: string, filename?: string, path?: string) {
   const result = renderMarkdown(source, { markdownPreview: true });
   codeBlocks = result.codeBlocks;
   preview.innerHTML = result.html;
+  localize(preview);
   automaticDirections = detectReadingDirections(preview);
   applyDirection();
-  documentName.textContent = filename ?? "متن چسبانده‌شده";
+  pastedSource = filename === undefined ? source : undefined;
+  savePasted.hidden = pastedSource === undefined;
+  exportPdf.disabled = pdfExportInProgress;
+  if (filename === undefined) setText(documentName, "متن چسبانده‌شده", "Pasted text");
+  else {
+    delete documentName.dataset.en;
+    documentName.textContent = filename;
+  }
   const title = filename ? `${applicationTitle} - ${filename}` : applicationTitle;
   document.title = title;
   if (desktop) {
@@ -105,6 +130,7 @@ function showDocument(source: string, filename?: string, path?: string) {
   paper.hidden = false;
   navigation.showDocument(path, filename);
   refreshDiagrams();
+  refreshMath();
 }
 
 function showSample() {
@@ -119,12 +145,12 @@ async function loadFile(read: () => Promise<MarkdownFile>, path?: string) {
   } catch (error) {
     if (request !== documentRequest) return;
     if (error === "unsupported_file") {
-      notify("یک فایل با پسوند ‎.md یا ‎.markdown انتخاب کنید.", true);
+      notify(text("یک فایل با پسوند ‎.md یا ‎.markdown انتخاب کنید.", "Choose a .md or .markdown file."), true);
       return;
     }
     notify(error === "invalid_utf8"
-      ? "متن فایل با UTF-8 ذخیره نشده است."
-      : "خواندن فایل ممکن نشد.", true);
+      ? text("متن فایل با UTF-8 ذخیره نشده است.", "The file is not encoded as UTF-8.")
+      : text("خواندن فایل ممکن نشد.", "Could not read the file."), true);
   }
 }
 
@@ -154,7 +180,7 @@ async function openFilePicker() {
     });
     if (path && request === documentRequest) await openPath(path);
   } catch {
-    notify("پنجرهٔ انتخاب فایل باز نشد.", true);
+    notify(text("پنجرهٔ انتخاب فایل باز نشد.", "Could not open the file picker."), true);
   } finally {
     openButton.disabled = false;
   }
@@ -166,9 +192,9 @@ async function copyCode(button: HTMLButtonElement) {
   try {
     if (desktop) await writeText(code);
     else await navigator.clipboard.writeText(code);
-    notify("کد کپی شد.");
+    notify(text("کد کپی شد.", "Code copied."));
   } catch {
-    notify("کپی کد ممکن نشد.", true);
+    notify(text("کپی کد ممکن نشد.", "Could not copy the code."), true);
   }
 }
 
@@ -190,6 +216,7 @@ function switchCodeView(button: HTMLButtonElement) {
     content.dataset.headingPrefix = headingPrefix;
     content.innerHTML = rendered.html;
     block.append(content);
+    localize(content);
     automaticDirections = detectReadingDirections(preview);
     applyDirection();
   }
@@ -201,6 +228,7 @@ function switchCodeView(button: HTMLButtonElement) {
     control.setAttribute("aria-pressed", String(control === button));
   }
   if (content.querySelector("[data-mermaid]")) refreshDiagrams();
+  if (showPreview && content.querySelector("[data-math]")) refreshMath();
 }
 
 async function followLink(href: string, context?: HTMLElement) {
@@ -212,13 +240,13 @@ async function followLink(href: string, context?: HTMLElement) {
         || document.getElementById(`heading-${fragment}`);
       target?.scrollIntoView();
     } catch {
-      notify("پیوند داخلی معتبر نیست.", true);
+      notify(text("پیوند داخلی معتبر نیست.", "Invalid link within the document."), true);
     }
     return;
   }
 
   if (!/^(?:https?:\/\/|mailto:|tel:)/i.test(href)) {
-    notify("این پیوند نسبی است. برای باز کردن فایل از دکمهٔ «باز کردن فایل» استفاده کنید.", true);
+    notify(text("این پیوند نسبی است. برای باز کردن فایل از دکمهٔ «باز کردن فایل» استفاده کنید.", "This is a relative link. Use Open file to open the document."), true);
     return;
   }
 
@@ -226,7 +254,7 @@ async function followLink(href: string, context?: HTMLElement) {
     if (desktop) await openUrl(href);
     else window.open(href, "_blank", "noopener,noreferrer");
   } catch {
-    notify("باز کردن پیوند ممکن نشد.", true);
+    notify(text("باز کردن پیوند ممکن نشد.", "Could not open the link."), true);
   }
 }
 
@@ -253,7 +281,7 @@ async function checkForUpdate(manual: boolean) {
   checkedForUpdate = true;
   checkingForUpdate = true;
   updateButton.disabled = true;
-  if (manual) updateStatus.textContent = "در حال بررسی نسخهٔ جدید…";
+  if (manual) setText(updateStatus, "در حال بررسی نسخهٔ جدید…", "Checking for updates…");
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 10000);
   try {
@@ -272,18 +300,18 @@ async function checkForUpdate(manual: boolean) {
       openUpdate.hidden = true;
       updateDownload.hidden = true;
       updateDownload.removeAttribute("href");
-      if (manual) updateStatus.textContent = "نسخهٔ جدیدتری منتشر نشده است.";
+      if (manual) setText(updateStatus, "نسخهٔ جدیدتری منتشر نشده است.", "You have the latest version.");
       return;
     }
     const version = latest.join(".");
-    updateStatus.textContent = `نسخهٔ ${version} منتشر شده است.`;
+    setText(updateStatus, `نسخهٔ ${version} منتشر شده است.`, `Version ${version} is available.`);
     const tag = encodeURIComponent(release.tag_name);
     updateDownload.href = `https://github.com/raminmjj/shahsavar-markdown-reader-2500/releases/tag/${tag}#assets`;
     updateDownload.hidden = false;
     openUpdate.hidden = false;
-    openUpdate.title = `نسخهٔ ${version} موجود است`;
+    setLocalizedAttribute(openUpdate, "title", `نسخهٔ ${version} موجود است`, `Version ${version} is available`);
   } catch {
-    if (manual) updateStatus.textContent = "بررسی نسخه ممکن نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.";
+    if (manual) setText(updateStatus, "بررسی نسخه ممکن نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.", "Could not check for updates. Check your internet connection and try again.");
   } finally {
     window.clearTimeout(timeout);
     checkingForUpdate = false;
@@ -312,17 +340,119 @@ async function openAbout() {
   aboutDialog.showModal();
   const buildStatus = byId("about-build-status");
   if (!desktop) {
-    buildStatus.textContent = "اطلاعات ساخت در برنامهٔ دسکتاپ در دسترس است.";
+    setText(buildStatus, "اطلاعات ساخت در برنامهٔ دسکتاپ در دسترس است.", "Build information is available in the desktop app.");
     return;
   }
-  buildStatus.textContent = "";
+  setText(buildStatus, "", "");
   try {
     await loadBuildInfo();
   } catch {
-    buildStatus.textContent = "خواندن اطلاعات ساخت ممکن نشد.";
+    setText(buildStatus, "خواندن اطلاعات ساخت ممکن نشد.", "Could not read build information.");
   }
 }
-byId("open-about").addEventListener("click", openAbout);
+const more = byId<HTMLDetailsElement>("more-actions");
+const moreButton = more.querySelector("summary")!;
+const language = byId<HTMLSelectElement>("interface-language");
+language.value = document.documentElement.lang;
+language.addEventListener("change", () => {
+  setInterfaceLanguage(language.value === "en" ? "en" : "fa");
+  document.dispatchEvent(new Event("interface-language-changed"));
+});
+
+function closeMore() {
+  more.open = false;
+  moreButton.focus();
+}
+
+more.addEventListener("keydown", event => {
+  if (event.key === "Escape" && more.open) {
+    event.preventDefault();
+    closeMore();
+  }
+});
+document.addEventListener("pointerdown", event => {
+  if (more.open && event.target instanceof Node && !more.contains(event.target)) more.open = false;
+});
+byId("open-about").addEventListener("click", () => {
+  closeMore();
+  void openAbout();
+});
+exportPdf.addEventListener("click", async () => {
+  if (pdfExportInProgress) return;
+  closeMore();
+  pdfExportInProgress = true;
+  exportPdf.disabled = true;
+  const name = pastedSource === undefined ? documentName.textContent ?? "document" : "pasted-text.md";
+  const printDocument = preview.cloneNode(true) as HTMLElement;
+  printDocument.removeAttribute("id");
+  printDocument.classList.add("pdf-document");
+  try {
+    if (printDocument.hasAttribute("data-show-math") && printDocument.querySelector("[data-math]:not([data-math-rendered], [hidden] *)")) {
+      const { renderFormulas } = await import("./math");
+      renderFormulas(printDocument);
+    }
+    const diagramBlocks = printDocument.querySelectorAll<HTMLElement>("[data-mermaid]:not([hidden] *)");
+    for (const block of diagramBlocks) {
+      block.querySelectorAll(".diagram-viewer, .diagram-dialog, .diagram-warning").forEach(element => element.remove());
+      block.querySelector("pre")!.hidden = false;
+    }
+    await diagramRender;
+    if (diagramBlocks.length) {
+      const { preparePrintDiagrams } = await import("./diagrams");
+      await preparePrintDiagrams(diagramBlocks);
+    }
+    preview.after(printDocument);
+    await document.fonts.ready;
+    await Promise.all([...printDocument.querySelectorAll("img")].filter(image => !image.complete && !image.closest("[hidden]"))
+      .map(image => image.decode().catch(() => undefined)));
+    if (!desktop) {
+      window.print();
+      return;
+    }
+    if (/\bLinux\b/i.test(navigator.userAgent)) {
+      // Skia in WebKitGTK loses some Persian characters in the PDF text layer with Vazirmatn.
+      document.documentElement.dataset.linuxPdf = "";
+      await document.fonts.load('14px "Shahsavar PDF Arabic"', "آزمایش فارسی");
+    }
+    if (await invoke<boolean>("export_pdf", { name })) {
+      notify(text("فایل PDF ذخیره شد.", "PDF saved."));
+    }
+  } catch (error) {
+    notify(error === "invalid_extension"
+      ? text("پسوند .pdf را برای فایل انتخاب کنید.", "Choose a .pdf extension.")
+      : text("ذخیرهٔ PDF ممکن نشد.", "Could not save the PDF."), true);
+    console.error("PDF export failed", error);
+  } finally {
+    printDocument.remove();
+    delete document.documentElement.dataset.linuxPdf;
+    pdfExportInProgress = false;
+    exportPdf.disabled = paper.hidden;
+  }
+});
+savePasted.addEventListener("click", async () => {
+  const source = pastedSource;
+  if (source === undefined) return;
+  savePasted.disabled = true;
+  try {
+    if (desktop) {
+      if (!await invoke<boolean>("save_pasted_markdown", { source })) return;
+      notify(text("فایل Markdown ذخیره شد.", "Markdown file saved."));
+    } else {
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(new Blob([source], { type: "text/markdown;charset=utf-8" }));
+      link.href = url;
+      link.download = "pasted-text.md";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  } catch (error) {
+    notify(error === "unsupported_file"
+      ? text("پسوند .md یا .markdown را برای فایل انتخاب کنید.", "Choose a .md or .markdown extension.")
+      : text("ذخیرهٔ فایل ممکن نشد.", "Could not save the file."), true);
+  } finally {
+    savePasted.disabled = false;
+  }
+});
 openUpdate.addEventListener("click", openAbout);
 for (const link of [byId<HTMLAnchorElement>("about-website"), updateDownload]) {
   link.addEventListener("click", (event) => {
@@ -416,7 +546,7 @@ if (desktop) {
   void getCurrentWebview().onDragDropEvent(({ payload }) => {
     dropOverlay.hidden = payload.type === "leave" || payload.type === "drop";
     if (payload.type === "drop" && payload.paths[0]) void openPath(payload.paths[0]);
-  }).catch(() => notify("کشیدن فایل به پنجره فعال نشد.", true));
+  }).catch(() => notify(text("کشیدن فایل به پنجره فعال نشد.", "Drag and drop could not be enabled."), true));
 } else {
   window.addEventListener("dragenter", (event) => {
     if (!event.dataTransfer?.types.includes("Files")) return;

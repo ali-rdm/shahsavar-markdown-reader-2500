@@ -1,8 +1,11 @@
+import { text } from "./interface-language";
+
 type Theme = "system" | "light" | "dark";
 type Alignment = "start" | "right" | "left" | "center" | "justify";
 
 type Settings = {
   mermaid: boolean;
+  latex: boolean;
   theme: Theme;
   alignment: Alignment;
   fontSize: number;
@@ -10,9 +13,9 @@ type Settings = {
 
 const themes = ["system", "light", "dark"];
 const alignments = ["start", "right", "left", "center", "justify"];
-const defaults: Settings = { theme: "system", alignment: "start", fontSize: 17, mermaid: false };
+const defaults: Settings = { theme: "system", alignment: "start", fontSize: 17, mermaid: false, latex: false };
 const storageKey = "markdown-reader.preferences";
-const numberFormat = new Intl.NumberFormat("fa");
+const persianNumbers = new Intl.NumberFormat("fa");
 
 function loadSettings(min: number, max: number): Settings {
   try {
@@ -21,6 +24,7 @@ function loadSettings(min: number, max: number): Settings {
     const { theme, fontSize, alignment } = saved;
     return {
       mermaid: saved.mermaid === true,
+      latex: saved.latex === true,
       theme: theme && themes.includes(theme) ? theme : defaults.theme,
       alignment: alignment && alignments.includes(alignment) ? alignment : defaults.alignment,
       fontSize: typeof fontSize === "number" && Number.isInteger(fontSize)
@@ -31,7 +35,7 @@ function loadSettings(min: number, max: number): Settings {
   }
 }
 
-export function setupReadingSettings(preview: HTMLElement, refreshDiagrams: () => void) {
+export function setupReadingSettings(preview: HTMLElement, refreshDiagrams: () => void, refreshMath: () => void) {
   const panel = document.querySelector<HTMLDetailsElement>("#reading-settings")!;
   const summary = panel.querySelector("summary")!;
   const theme = panel.querySelector<HTMLSelectElement>("#reading-theme")!;
@@ -40,6 +44,7 @@ export function setupReadingSettings(preview: HTMLElement, refreshDiagrams: () =
   const fontValue = panel.querySelector<HTMLOutputElement>("#reading-font-value")!;
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
   const mermaid = panel.querySelector<HTMLInputElement>("#reading-mermaid")!;
+  const latex = panel.querySelector<HTMLInputElement>("#reading-latex")!;
   const settings = loadSettings(Number(fontSize.min), Number(fontSize.max));
 
   function applyTheme() {
@@ -53,7 +58,7 @@ export function setupReadingSettings(preview: HTMLElement, refreshDiagrams: () =
   function applyReaderSettings() {
     preview.dataset.alignment = settings.alignment;
     preview.style.setProperty("--reading-font-size", `${settings.fontSize}px`);
-    const size = `${numberFormat.format(settings.fontSize)} پیکسل`;
+    const size = text(`${persianNumbers.format(settings.fontSize)} پیکسل`, `${settings.fontSize} px`);
     fontValue.value = size;
     fontSize.setAttribute("aria-valuetext", size);
   }
@@ -73,10 +78,17 @@ export function setupReadingSettings(preview: HTMLElement, refreshDiagrams: () =
     saveSettings();
     refreshDiagrams();
   });
+  latex.checked = settings.latex;
+  latex.addEventListener("change", () => {
+    settings.latex = latex.checked;
+    saveSettings();
+    refreshMath();
+  });
   alignment.value = settings.alignment;
   fontSize.value = String(settings.fontSize);
   applyTheme();
   applyReaderSettings();
+  document.addEventListener("interface-language-changed", applyReaderSettings);
 
   systemDark.addEventListener("change", applyTheme);
   theme.addEventListener("change", () => {

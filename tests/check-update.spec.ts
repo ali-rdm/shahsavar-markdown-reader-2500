@@ -20,6 +20,7 @@ test("About checks stable releases on demand, compares versions and permits retr
     return route.fulfill({ status: responseStatus, json: { tag_name: version, prerelease, draft: false } });
   });
   await page.goto("/");
+  await page.locator("#more-actions > summary").click();
   await page.getByRole("button", { name: "دربارهٔ مارک‌داون‌خوان شهسوار" }).click();
   const dialog = page.getByRole("dialog", { name: "دربارهٔ مارک‌داون‌خوان شهسوار" });
   const check = dialog.getByRole("button", { name: "بررسی نسخهٔ جدید" });

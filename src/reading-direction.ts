@@ -34,7 +34,7 @@ function readableText(element: Element): string {
     if (child.nodeType === Node.TEXT_NODE) {
       text += child.textContent;
     } else if (child instanceof Element) {
-      if (child.matches("br, code, img, ul, ol, table, .code-block, [data-address]")) {
+      if (child.matches("br, code, img, ul, ol, table, .code-block, [data-address], [data-math]")) {
         text += " ";
       } else if (child.matches("p, blockquote")) {
         text += ` ${readableText(child)} `;
