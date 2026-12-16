@@ -1,0 +1,49 @@
+name: macOS release smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/macos-smoke.yml'
+      - 'tests/macos-launch-smoke.swift'
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    name: macOS / ${{ matrix.cpu }}
+    timeout-minutes: 10
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cpu: x86_64, runner: macos-15-intel }
+          - { cpu: arm64, runner: macos-15 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Launch the latest published application
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CPU: ${{ matrix.cpu }}
+        run: |
+          workspace=$(mktemp -d)
+          mount="$workspace/mount"
+          mkdir "$mount"
+          disk="Shahsavar-2500-macos-$CPU.dmg"
+          tag=$(gh release view --json tagName --jq .tagName)
+          echo "Testing release $tag on $(sw_vers -productVersion) / $(uname -m)"
+          gh release download "$tag" --pattern "$disk" --pattern SHA256SUMS --dir "$workspace"
+          (cd "$workspace" && grep -F " ./$disk" SHA256SUMS | shasum -a 256 -c)
+          hdiutil attach "$workspace/$disk" -mountpoint "$mount" -nobrowse -readonly
+          trap 'hdiutil detach "$mount"' EXIT
+
+          mounted_app=("$mount"/*.app)
+          app="$workspace/$(basename "${mounted_app[0]}")"
+          ditto "${mounted_app[0]}" "$app"
+          codesign --verify --deep --strict "$app"
+          swift tests/macos-launch-smoke.swift "$app" "$PWD/examples/mixed-persian-english.md"

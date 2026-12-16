@@ -70,6 +70,7 @@ jobs:
           executable=$(plutil -extract CFBundleExecutable raw -o - "${app[0]}/Contents/Info.plist")
           lipo "${app[0]}/Contents/MacOS/$executable" -verify_arch "$CPU"
           codesign --verify --deep --strict "${app[0]}"
+          swift tests/macos-launch-smoke.swift "${app[0]}" "$PWD/examples/mixed-persian-english.md"
           mkdir out
           hdiutil verify "$BUNDLE_DIR"/dmg/*.dmg
           cp "$BUNDLE_DIR"/dmg/*.dmg "out/$OUTPUT_NAME.dmg"

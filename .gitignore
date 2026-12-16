@@ -23,6 +23,7 @@
 /.github/workflows/*
 !/.github/workflows/packages.yml
 !/.github/workflows/pages.yml
+!/.github/workflows/macos-smoke.yml
 
 !/examples/
 /examples/*
@@ -30,6 +31,7 @@
 !/tests/
 /tests/*
 !/tests/*.spec.ts
+!/tests/macos-launch-smoke.swift
 !/src/
 /src/*
 !/src/*.ts
