@@ -3,8 +3,11 @@ use std::{cell::RefCell, io::Read, path::Path, rc::Rc};
 use tauri::{webview::PlatformWebview, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
+#[cfg(not(target_os = "macos"))]
 const MARGIN_MM: f64 = 14.0;
+#[cfg(not(target_os = "macos"))]
 const A4_WIDTH_MM: f64 = 210.0;
+#[cfg(not(target_os = "macos"))]
 const A4_HEIGHT_MM: f64 = 297.0;
 
 type ExportResult = Result<(), String>;
@@ -41,7 +44,12 @@ fn destination_name(name: &str) -> String {
 }
 
 #[tauri::command]
-pub async fn export_pdf(window: WebviewWindow, name: String) -> Result<bool, String> {
+pub async fn export_pdf(
+    window: WebviewWindow,
+    name: String,
+    capture_width: Option<f64>,
+    capture_height: Option<f64>,
+) -> Result<bool, String> {
     let file = window
         .dialog()
         .file()
@@ -59,11 +67,15 @@ pub async fn export_pdf(window: WebviewWindow, name: String) -> Result<bool, Str
     {
         return Err("invalid_extension".into());
     }
-    write_pdf(&window, &destination).await?;
+    write_pdf(&window, &destination, capture_width.zip(capture_height)).await?;
     Ok(true)
 }
 
-pub(crate) async fn write_pdf(window: &WebviewWindow, destination: &Path) -> ExportResult {
+pub(crate) async fn write_pdf(
+    window: &WebviewWindow,
+    destination: &Path,
+    capture_size: Option<(f64, f64)>,
+) -> ExportResult {
     let directory = destination.parent().ok_or("invalid_path")?;
     // Generate beside the destination, so a failed export cannot destroy an existing PDF.
     let staging = tempfile::Builder::new()
@@ -76,12 +88,18 @@ pub(crate) async fn write_pdf(window: &WebviewWindow, destination: &Path) -> Exp
     window
         .with_webview(move |webview| {
             let complete = Completion(Rc::new(RefCell::new(Some(sender))));
-            if let Err(error) = start_export(webview, &render_path, complete.clone()) {
+            if let Err(error) = start_export(webview, &render_path, complete.clone(), capture_size) {
                 complete.finish(Err(error));
             }
         })
         .map_err(|error| error.to_string())?;
-    receiver.await.map_err(|_| "PDF renderer closed")??;
+    #[cfg(target_os = "macos")]
+    let receiver = tokio::time::timeout(std::time::Duration::from_secs(60), receiver)
+        .await
+        .map_err(|_| "WebKit PDF export timed out")?;
+    #[cfg(not(target_os = "macos"))]
+    let receiver = receiver.await;
+    receiver.map_err(|_| "PDF renderer closed")??;
 
     let mut signature = [0; 5];
     std::fs::File::open(&output)
@@ -95,7 +113,12 @@ pub(crate) async fn write_pdf(window: &WebviewWindow, destination: &Path) -> Exp
 }
 
 #[cfg(target_os = "windows")]
-fn start_export(view: PlatformWebview, path: &Path, complete: Completion) -> ExportResult {
+fn start_export(
+    view: PlatformWebview,
+    path: &Path,
+    complete: Completion,
+    _capture_size: Option<(f64, f64)>,
+) -> ExportResult {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2Environment6, ICoreWebView2_7,
     };
@@ -140,7 +163,12 @@ fn start_export(view: PlatformWebview, path: &Path, complete: Completion) -> Exp
 }
 
 #[cfg(target_os = "linux")]
-fn start_export(view: PlatformWebview, path: &Path, complete: Completion) -> ExportResult {
+fn start_export(
+    view: PlatformWebview,
+    path: &Path,
+    complete: Completion,
+    _capture_size: Option<(f64, f64)>,
+) -> ExportResult {
     use webkit2gtk::PrintOperationExt;
 
     let uri = tauri::Url::from_file_path(path).map_err(|_| "invalid_path")?;
@@ -176,43 +204,42 @@ fn start_export(view: PlatformWebview, path: &Path, complete: Completion) -> Exp
 }
 
 #[cfg(target_os = "macos")]
-fn start_export(view: PlatformWebview, path: &Path, complete: Completion) -> ExportResult {
-    use objc2_app_kit::{
-        NSPrintInfo, NSPrintJobSavingURL, NSPrintSaveJob, NSPrintingPaginationMode,
-    };
-    use objc2_foundation::{NSSize, NSString, NSURL};
-    use objc2_web_kit::WKWebView;
+fn start_export(
+    view: PlatformWebview,
+    path: &Path,
+    complete: Completion,
+    capture_size: Option<(f64, f64)>,
+) -> ExportResult {
+    use block2::RcBlock;
+    use objc2::MainThreadMarker;
+    use objc2_foundation::{NSData, NSError, NSPoint, NSRect, NSSize};
+    use objc2_web_kit::{WKPDFConfiguration, WKWebView};
 
-    let path = path.to_str().ok_or("invalid_path")?;
-    let info = NSPrintInfo::new();
-    let points = 72.0 / 25.4;
-    let margin = MARGIN_MM * points;
-    info.setPaperSize(NSSize::new(A4_WIDTH_MM * points, A4_HEIGHT_MM * points));
-    info.setTopMargin(margin);
-    info.setBottomMargin(margin);
-    info.setLeftMargin(margin);
-    info.setRightMargin(margin);
-    info.setHorizontallyCentered(false);
-    info.setVerticallyCentered(false);
-    info.setHorizontalPagination(NSPrintingPaginationMode::Fit);
-    info.setVerticalPagination(NSPrintingPaginationMode::Automatic);
-    let url = NSURL::fileURLWithPath(&NSString::from_str(path));
-    // Tauri provides a live WKWebView here on the AppKit main thread.
+    let (width, height) = capture_size
+        .filter(|(width, height)| {
+            width.is_finite() && height.is_finite() && *width > 0.0 && *height > 0.0
+        })
+        .ok_or("Invalid PDF capture size")?;
+    let mtm = MainThreadMarker::new().ok_or("PDF export requires the AppKit main thread")?;
+    let path = path.to_owned();
+
+    // Tauri provides a live WKWebView on the main thread. WebKit copies the
+    // completion block and returns asynchronously after capturing the document.
     unsafe {
         let webview = &*view.inner().cast::<WKWebView>();
-        let operation = webview.printOperationWithPrintInfo(&info);
-        let operation_info = operation.printInfo();
-        operation_info.setJobDisposition(NSPrintSaveJob);
-        operation_info
-            .dictionary()
-            .insert(NSPrintJobSavingURL, &url);
-        operation.setShowsPrintPanel(false);
-        operation.setShowsProgressPanel(false);
-        operation.setCanSpawnSeparateThread(false);
-        if !operation.runOperation() {
-            return Err("AppKit could not write the PDF".into());
-        }
+        let configuration = WKPDFConfiguration::new(mtm);
+        configuration.setRect(NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(width, height)));
+        let callback = RcBlock::new(move |data: *mut NSData, error: *mut NSError| {
+            let result = if let Some(data) = data.as_ref() {
+                std::fs::write(&path, data.to_vec()).map_err(|error| error.to_string())
+            } else if let Some(error) = error.as_ref() {
+                Err(error.localizedDescription().to_string())
+            } else {
+                Err("WebKit returned no PDF".into())
+            };
+            complete.finish(result);
+        });
+        webview.createPDFWithConfiguration_completionHandler(Some(&configuration), &callback);
     }
-    complete.finish(Ok(()));
     Ok(())
 }

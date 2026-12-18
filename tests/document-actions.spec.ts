@@ -86,6 +86,41 @@ test("the desktop PDF action invokes native export and handles cancellation", as
   await expect(page.locator("#status")).toHaveText("فایل PDF ذخیره شد.");
 });
 
+test("macOS supplies WebKit with the full capture bounds and restores reading after cancellation", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { value: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15" });
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main" } },
+        transformCallback: () => 1,
+        invoke: async (command: string, args?: { captureWidth: number; captureHeight: number }) => {
+          if (command !== "export_pdf") return null;
+          const printDocument = document.querySelector<HTMLElement>(".pdf-document")!;
+          const ending = printDocument.querySelector("h2:last-of-type")!;
+          const toolbar = document.querySelector<HTMLElement>(".app-bar")!;
+          document.documentElement.dataset.captureVerified = String(
+            args?.captureWidth === Math.ceil(document.body.getBoundingClientRect().width) &&
+            args.captureHeight > innerHeight &&
+            args.captureHeight >= ending.getBoundingClientRect().bottom &&
+            getComputedStyle(toolbar).display === "none" &&
+            getComputedStyle(printDocument).display === "block",
+          );
+          return false;
+        },
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "خواندن سند نمونه" }).click();
+  await page.locator("#more-actions > summary").click();
+  await page.locator("#export-pdf").click();
+  await expect(page.locator("html")).toHaveAttribute("data-capture-verified", "true");
+  await expect(page.locator(".pdf-document")).toHaveCount(0);
+  await expect(page.locator("#preview")).toBeVisible();
+  await expect(page.locator(".app-bar")).toBeVisible();
+});
+
 test("PDF renders Mermaid with the reading preference off and includes the end of the document", async ({ page }) => {
   await page.addInitScript(() => {
     window.print = () => {

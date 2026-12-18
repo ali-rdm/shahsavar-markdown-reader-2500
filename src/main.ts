@@ -2,6 +2,7 @@ import "@fontsource-variable/vazirmatn";
 import "highlight.js/styles/github-dark.css";
 import "./style.css";
 import "./pdf-print-font.css";
+import pdfLayout from "./pdf-layout.css?raw";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -33,6 +34,11 @@ const dropOverlay = byId("drop-overlay");
 const savePasted = byId<HTMLButtonElement>("save-pasted");
 const exportPdf = byId<HTMLButtonElement>("export-pdf");
 const desktop = isTauri();
+const macPdf = desktop && /\bMacintosh\b/i.test(navigator.userAgent);
+const pdfStyles = document.createElement("style");
+pdfStyles.media = "print";
+pdfStyles.textContent = pdfLayout;
+document.head.append(pdfStyles);
 await initializeInterfaceLanguage(desktop);
 const navigation = setupReadingNavigation(preview, desktop, openPath);
 const applicationTitle = document.title;
@@ -384,6 +390,7 @@ exportPdf.addEventListener("click", async () => {
   exportPdf.disabled = true;
   const name = pastedSource === undefined ? documentName.textContent ?? "document" : "pasted-text.md";
   const printDocument = preview.cloneNode(true) as HTMLElement;
+  const scroll = { x: window.scrollX, y: window.scrollY };
   printDocument.removeAttribute("id");
   printDocument.classList.add("pdf-document");
   try {
@@ -414,7 +421,19 @@ exportPdf.addEventListener("click", async () => {
       document.documentElement.dataset.linuxPdf = "";
       await document.fonts.load('14px "Shahsavar PDF Arabic"', "آزمایش فارسی");
     }
-    if (await invoke<boolean>("export_pdf", { name })) {
+    let captureWidth: number | undefined;
+    let captureHeight: number | undefined;
+    if (macPdf) {
+      document.documentElement.dataset.macosPdf = "";
+      pdfStyles.media = "all";
+      window.scrollTo(0, 0);
+      await afterPaint();
+      await document.fonts.ready;
+      const bounds = document.body.getBoundingClientRect();
+      captureWidth = Math.ceil(bounds.width);
+      captureHeight = Math.ceil(bounds.height);
+    }
+    if (await invoke<boolean>("export_pdf", { name, captureWidth, captureHeight })) {
       notify(text("فایل PDF ذخیره شد.", "PDF saved."));
     }
   } catch (error) {
@@ -424,6 +443,11 @@ exportPdf.addEventListener("click", async () => {
     console.error("PDF export failed", error);
   } finally {
     printDocument.remove();
+    if (macPdf) {
+      pdfStyles.media = "print";
+      delete document.documentElement.dataset.macosPdf;
+      window.scrollTo(scroll.x, scroll.y);
+    }
     delete document.documentElement.dataset.linuxPdf;
     pdfExportInProgress = false;
     exportPdf.disabled = paper.hidden;

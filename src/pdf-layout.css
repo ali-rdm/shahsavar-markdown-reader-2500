@@ -1,0 +1,53 @@
+:root, :root[data-theme="dark"] {
+  color-scheme: light;
+  --paper: #fff;
+  --ink: #202020;
+  --muted: #444;
+  --accent-text: #174536;
+  --line: #bbb;
+  --marker: #999;
+  --quote: #f5f5f5;
+  --soft: #f2f2f2;
+  background: white;
+}
+.app-bar, .document-bar, #document-contents, .status, #drop-overlay,
+.code-bar, .diagram-tools, dialog { display: none !important; }
+body, main, .paper, .document-layout, .markdown {
+  display: block; min-width: 0; min-height: 0; max-width: none;
+  margin: 0; padding: 0; border: 0; box-shadow: none; background: white;
+}
+:root[data-macos-pdf] body {
+  box-sizing: border-box;
+  width: 210mm;
+  padding: 14mm;
+  margin-left: 0;
+  margin-right: auto;
+}
+.document-layout:has(> .pdf-document) > #preview { display: none; }
+[data-display-math] { overflow: visible; break-inside: avoid; }
+.markdown .pdf-diagram { break-inside: avoid; page-break-inside: avoid; }
+.markdown .pdf-diagram img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 180mm;
+  margin-inline: auto;
+}
+.markdown :is(h1,h2,h3,h4,h5,h6) { break-after: avoid; }
+.code-block, .code-block code.hljs, .markdown-in-code {
+  color-scheme: light; color: #202020; background: white;
+}
+.code-block { border-color: #bbb; }
+.code-block pre { overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-block code.hljs { width: auto; min-width: 0; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal { color: #7e2334; }
+.hljs-string, .hljs-attr { color: #205542; }
+.hljs-title, .hljs-built_in, .hljs-number { color: #263d75; }
+.hljs-comment { color: #505d56; }
+.table-scroll, .code-block, .paper .diagram-viewport { overflow: visible; max-height: none; }
+.markdown table { width: 100%; table-layout: fixed; }
+.markdown thead { display: table-header-group; }
+.markdown tr, .diagram-viewer { break-inside: avoid; page-break-inside: avoid; }
+.markdown :is(th,td) { min-width: 0; overflow-wrap: anywhere; }
+.paper .diagram-viewport img { width: auto !important; height: auto; max-width: 100%; max-height: 180mm; object-fit: contain; }
