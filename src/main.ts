@@ -3,6 +3,7 @@ import "highlight.js/styles/github-dark.css";
 import "./style.css";
 import "./pdf-print-font.css";
 import pdfLayout from "./pdf-layout.css?raw";
+import { pdfPageSlices, splitLinuxPrintTables } from "./pdf-pagination";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -28,6 +29,8 @@ const paper = byId("document");
 const documentName = byId("document-name");
 const openButton = byId<HTMLButtonElement>("open-file");
 const pasteDialog = byId<HTMLDialogElement>("paste-dialog");
+const textBlockDialog = byId<HTMLDialogElement>("text-block-dialog");
+const fullscreenText = textBlockDialog.querySelector("code")!;
 const markdownInput = byId<HTMLTextAreaElement>("markdown-input");
 const fileInput = byId<HTMLInputElement>("web-file-picker");
 const dropOverlay = byId("drop-overlay");
@@ -35,6 +38,7 @@ const savePasted = byId<HTMLButtonElement>("save-pasted");
 const exportPdf = byId<HTMLButtonElement>("export-pdf");
 const desktop = isTauri();
 const macPdf = desktop && /\bMacintosh\b/i.test(navigator.userAgent);
+const linuxPdf = desktop && /\bLinux\b/i.test(navigator.userAgent);
 const pdfStyles = document.createElement("style");
 pdfStyles.media = "print";
 pdfStyles.textContent = pdfLayout;
@@ -111,9 +115,10 @@ function applyDirection() {
 }
 
 function showDocument(source: string, filename?: string, path?: string) {
+  if (textBlockDialog.open) textBlockDialog.close();
   navigation.savePosition();
   documentRequest += 1;
-  const result = renderMarkdown(source, { markdownPreview: true });
+  const result = renderMarkdown(source, { interactiveCodeBlocks: true });
   codeBlocks = result.codeBlocks;
   preview.innerHTML = result.html;
   localize(preview);
@@ -214,7 +219,7 @@ function switchCodeView(button: HTMLButtonElement) {
   if (!content && showPreview) {
     const headingPrefix = `heading-block-${index}:`;
     const rendered = renderMarkdown(codeBlocks[index], {
-      codeOffset: codeBlocks.length, headingPrefix, markdownPreview: true,
+      codeOffset: codeBlocks.length, headingPrefix, interactiveCodeBlocks: true,
     });
     codeBlocks = codeBlocks.concat(rendered.codeBlocks);
     content = document.createElement("section");
@@ -416,24 +421,30 @@ exportPdf.addEventListener("click", async () => {
       window.print();
       return;
     }
-    if (/\bLinux\b/i.test(navigator.userAgent)) {
+    if (linuxPdf) {
       // Skia in WebKitGTK loses some Persian characters in the PDF text layer with Vazirmatn.
       document.documentElement.dataset.linuxPdf = "";
       await document.fonts.load('14px "Shahsavar PDF Arabic"', "آزمایش فارسی");
     }
     let captureWidth: number | undefined;
-    let captureHeight: number | undefined;
-    if (macPdf) {
-      document.documentElement.dataset.macosPdf = "";
+    let capturePages: ReturnType<typeof pdfPageSlices> | undefined;
+    if (macPdf || linuxPdf) {
+      document.documentElement.dataset.webkitPdf = "";
       pdfStyles.media = "all";
       window.scrollTo(0, 0);
       await afterPaint();
       await document.fonts.ready;
-      const bounds = document.body.getBoundingClientRect();
-      captureWidth = Math.ceil(bounds.width);
-      captureHeight = Math.ceil(bounds.height);
+      // GTK can print a grid fragment taller than its screen measurement.
+      // Leave space for that difference so the driver does not split it again.
+      const pages = pdfPageSlices(printDocument, linuxPdf ? 18 : 0);
+      if (macPdf) {
+        captureWidth = document.body.getBoundingClientRect().width;
+        capturePages = pages;
+      } else {
+        splitLinuxPrintTables(printDocument, pages);
+      }
     }
-    if (await invoke<boolean>("export_pdf", { name, captureWidth, captureHeight })) {
+    if (await invoke<boolean>("export_pdf", { name, captureWidth, capturePages })) {
       notify(text("فایل PDF ذخیره شد.", "PDF saved."));
     }
   } catch (error) {
@@ -443,9 +454,9 @@ exportPdf.addEventListener("click", async () => {
     console.error("PDF export failed", error);
   } finally {
     printDocument.remove();
-    if (macPdf) {
+    if (macPdf || linuxPdf) {
       pdfStyles.media = "print";
-      delete document.documentElement.dataset.macosPdf;
+      delete document.documentElement.dataset.webkitPdf;
       window.scrollTo(scroll.x, scroll.y);
     }
     delete document.documentElement.dataset.linuxPdf;
@@ -512,8 +523,20 @@ for (const option of document.querySelectorAll<HTMLInputElement>("input[name=dir
   });
 }
 
+textBlockDialog.addEventListener("close", () => {
+  if (!textBlockDialog.open) fullscreenText.textContent = "";
+});
+
 preview.addEventListener("click", (event) => {
   if (!(event.target instanceof Element)) return;
+  const fullscreen = event.target.closest<HTMLButtonElement>("button[data-text-fullscreen]");
+  if (fullscreen) {
+    fullscreenText.textContent = codeBlocks[Number(fullscreen.dataset.textFullscreen)] ?? "";
+    textBlockDialog.style.fontSize = getComputedStyle(preview).fontSize;
+    textBlockDialog.showModal();
+    fullscreenText.parentElement!.scrollTo(0, 0);
+    return;
+  }
   const view = event.target.closest<HTMLButtonElement>("button[data-code-view]");
   if (view) switchCodeView(view);
   const button = event.target.closest<HTMLButtonElement>("button[data-code-index]");
@@ -539,7 +562,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("paste", (event) => {
-  if (pasteDialog.open) return;
+  if (pasteDialog.open || textBlockDialog.open) return;
   const source = event.clipboardData?.getData("text/plain");
   if (source?.trim()) {
     event.preventDefault();

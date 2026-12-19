@@ -28,7 +28,7 @@ test("Mermaid is opt-in and loads only for a matching fence, including after res
   await page.reload();
   await expect(setting).toBeChecked();
   await openText(page, "mermaid\n\n```js\n// mermaid\n```");
-  await expect(page.locator("pre")).toBeVisible();
+  await expect(page.locator("#preview pre")).toBeVisible();
   expect(requests).toEqual([]);
   await openText(page, diagram);
   await expect(page.locator(".diagram-viewport img")).toBeVisible();
@@ -47,11 +47,11 @@ test("a broken diagram preserves source and does not block zoom, theme or export
   await page.locator("#reading-settings > summary").click();
   await openText(page, "```mermaid\nnot-a-diagram\n```\n\n" + diagram);
   await expect(page.locator(".diagram-warning")).toBeVisible({ timeout: 15000 });
-  await expect(page.locator("pre").first()).toBeVisible();
+  await expect(page.locator("[data-mermaid] pre").first()).toBeVisible();
   const image = page.locator(".diagram-viewport img");
   await expect(image).toBeVisible();
   await page.getByText("نمایش کد", { exact: true }).click();
-  await expect(page.locator("pre").last()).toBeVisible();
+  await expect(page.locator("[data-mermaid] pre").last()).toBeVisible();
   await page.getByText("نمایش نمودار", { exact: true }).click();
   await page.getByRole("button", { name: "تمام‌صفحه" }).click();
   await page.getByRole("button", { name: "بزرگ‌نمایی" }).click();
