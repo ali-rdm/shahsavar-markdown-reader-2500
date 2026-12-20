@@ -500,7 +500,7 @@ savePasted.addEventListener("click", async () => {
 openUpdate.addEventListener("click", openAbout);
 for (const link of [byId<HTMLAnchorElement>("about-website"), updateDownload]) {
   link.addEventListener("click", (event) => {
-    if (!desktop) return;
+    if (!native) return;
     event.preventDefault();
     if (link.href) void followLink(link.href);
   });
