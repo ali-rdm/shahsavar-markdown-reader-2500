@@ -34,7 +34,13 @@ jobs:
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           image="system-images;android-35;google_apis;x86_64"
           timeout 180 sdkmanager "$image"
-          echo no | avdmanager create avd -n test -k "$image" --force
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd -n test -k "$image" --force --device pixel_6 </dev/null
+          avdmanager list avd
+          find "$HOME" -name test.ini 2>/dev/null || true
+          emulator -list-avds
+          test -f "$ANDROID_AVD_HOME/test.ini" || cp "$(find "$HOME" -name test.ini | head -1)" "$ANDROID_AVD_HOME/test.ini"
           emulator -avd test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader > /tmp/emu.log 2>&1 &
           trap 'tail -20 /tmp/emu.log; timeout 6 adb logcat -d | grep -Ei "tauri|markdown|AndroidRuntime|chromium" | tail -80' ERR
           timeout 110 adb wait-for-device
