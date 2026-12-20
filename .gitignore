@@ -44,6 +44,9 @@
 !/src-tauri/Cargo.toml
 !/src-tauri/Cargo.lock
 !/src-tauri/build.rs
+!/src-tauri/android/
+!/src-tauri/android/MarkdownPlugin.kt
+!/src-tauri/android/prepare.mjs
 !/src-tauri/icon-source.svg
 !/src-tauri/tauri.conf.json
 !/src-tauri/tauri.linux.conf.json

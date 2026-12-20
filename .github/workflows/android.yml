@@ -48,6 +48,7 @@ jobs:
           rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
       - run: npm ci
       - run: npm run tauri android init -- --ci
+      - run: node src-tauri/android/prepare.mjs
       - run: npm run tauri icon -- src-tauri/icon-source.svg
       - run: npm run tauri android build -- --debug --apk --target aarch64
       - name: Verify the debug APK signature

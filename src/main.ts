@@ -623,3 +623,24 @@ if (desktop) {
     if (file) void openBrowserFile(file);
   });
 }
+
+if (android) {
+  // Subscribe before draining the launch intent. A newer user action wins over a slow provider.
+  const receive = async () => {
+    const request = ++documentRequest;
+    try {
+      const file = await invoke<string[]>("take_markdown");
+      if (request !== documentRequest || !file.length) return;
+      await loadFile(async () => {
+        if (file.length !== 2) throw "unsupported_file";
+        return [file[0], file[1]];
+      });
+    } catch {
+      if (request === documentRequest) {
+        notify(text("خواندن فایل ممکن نشد.", "Could not read the file."), true);
+      }
+    }
+  };
+  window.addEventListener("markdown-intent", receive);
+  void receive();
+}

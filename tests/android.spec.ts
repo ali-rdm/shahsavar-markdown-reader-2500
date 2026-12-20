@@ -8,7 +8,7 @@ test.use({
 
 test("Android opens a local Markdown file without desktop commands", async ({ page }) => {
   await page.addInitScript(() => {
-    Object.assign(window, { isTauri: true, __TAURI_INTERNALS__: {} });
+    Object.assign(window, { isTauri: true, __TAURI_INTERNALS__: { invoke: async () => [] } });
   });
   await page.goto("/");
   await expect(page.locator("html")).toHaveClass(/android/);
@@ -28,4 +28,24 @@ test("Android opens a local Markdown file without desktop commands", async ({ pa
   });
   await expect(page.locator("#status")).not.toBeEmpty();
   await expect(page.locator("#preview h1")).toHaveText("سلام");
+});
+
+test("Open With handles launch and subsequent documents", async ({ page }) => {
+  await page.addInitScript(() => {
+    const files = [["اول.md", "# اول"], ["second.markdown", "# Second"], ["unsupported_file"]];
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        invoke: async (name: string) => name === "take_markdown" ? files.shift() : null,
+      },
+    });
+  });
+  await page.goto("/");
+  const heading = page.locator("#preview h1");
+  await expect(heading).toHaveText("اول");
+  await page.evaluate(() => window.dispatchEvent(new Event("markdown-intent")));
+  await expect(heading).toHaveText("Second");
+  await page.evaluate(() => window.dispatchEvent(new Event("markdown-intent")));
+  await expect(page.locator("#status")).not.toBeEmpty();
+  await expect(heading).toHaveText("Second");
 });
