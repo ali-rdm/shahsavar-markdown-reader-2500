@@ -36,7 +36,16 @@ const fileInput = byId<HTMLInputElement>("web-file-picker");
 const dropOverlay = byId("drop-overlay");
 const savePasted = byId<HTMLButtonElement>("save-pasted");
 const exportPdf = byId<HTMLButtonElement>("export-pdf");
-const desktop = isTauri();
+const native = isTauri();
+const android = native && /\bAndroid\b/i.test(navigator.userAgent);
+const desktop = native && !android;
+if (android) {
+  // Document providers may not advertise a MIME type for Markdown.
+  // openBrowserFile validates the extension before reading the selected file.
+  fileInput.removeAttribute("accept");
+  exportPdf.hidden = true;
+  document.documentElement.classList.add("android");
+}
 const macPdf = desktop && /\bMacintosh\b/i.test(navigator.userAgent);
 const linuxPdf = desktop && /\bLinux\b/i.test(navigator.userAgent);
 const pdfStyles = document.createElement("style");
@@ -125,7 +134,7 @@ function showDocument(source: string, filename?: string, path?: string) {
   automaticDirections = detectReadingDirections(preview);
   applyDirection();
   pastedSource = filename === undefined ? source : undefined;
-  savePasted.hidden = pastedSource === undefined;
+  savePasted.hidden = android || pastedSource === undefined;
   exportPdf.disabled = pdfExportInProgress;
   if (filename === undefined) setText(documentName, "متن چسبانده‌شده", "Pasted text");
   else {
@@ -201,7 +210,7 @@ async function copyCode(button: HTMLButtonElement) {
   const code = codeBlocks[Number(button.dataset.codeIndex)];
   if (code === undefined) return;
   try {
-    if (desktop) await writeText(code);
+    if (native) await writeText(code);
     else await navigator.clipboard.writeText(code);
     notify(text("کد کپی شد.", "Code copied."));
   } catch {
@@ -262,7 +271,7 @@ async function followLink(href: string, context?: HTMLElement) {
   }
 
   try {
-    if (desktop) await openUrl(href);
+    if (native) await openUrl(href);
     else window.open(href, "_blank", "noopener,noreferrer");
   } catch {
     notify(text("باز کردن پیوند ممکن نشد.", "Could not open the link."), true);

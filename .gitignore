@@ -23,6 +23,7 @@
 /.github/workflows/*
 !/.github/workflows/packages.yml
 !/.github/workflows/pages.yml
+!/.github/workflows/android.yml
 !/.github/workflows/macos-smoke.yml
 
 !/examples/
