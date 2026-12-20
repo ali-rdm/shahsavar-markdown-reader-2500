@@ -625,20 +625,34 @@ if (desktop) {
 }
 
 if (android) {
-  // Subscribe before draining the launch intent. A newer user action wins over a slow provider.
+  let queuedRequest: number | undefined;
+  let draining = false;
   const receive = async () => {
-    const request = ++documentRequest;
+    queuedRequest = documentRequest;
+    if (draining) return;
+    draining = true;
     try {
-      const file = await invoke<string[]>("take_markdown");
-      if (request !== documentRequest || !file.length) return;
-      await loadFile(async () => {
-        if (file.length !== 2) throw "unsupported_file";
-        return [file[0], file[1]];
-      });
-    } catch {
-      if (request === documentRequest) {
-        notify(text("خواندن فایل ممکن نشد.", "Could not read the file."), true);
+      while (queuedRequest !== undefined) {
+        const request: number = queuedRequest;
+        queuedRequest = undefined;
+        try {
+          const file = await invoke<string[]>("take_markdown");
+          if (request !== documentRequest || !file.length) continue;
+          if (file.length !== 2) {
+            notify(text("یک فایل با پسوند ‎.md یا ‎.markdown انتخاب کنید.", "Choose a .md or .markdown file."), true);
+            continue;
+          }
+          showDocument(file[1], file[0]);
+          // Keep the queued notification after our own document change.
+          if (queuedRequest === request) queuedRequest = documentRequest;
+        } catch {
+          if (request === documentRequest) {
+            notify(text("خواندن فایل ممکن نشد.", "Could not read the file."), true);
+          }
+        }
       }
+    } finally {
+      draining = false;
     }
   };
   window.addEventListener("markdown-intent", receive);

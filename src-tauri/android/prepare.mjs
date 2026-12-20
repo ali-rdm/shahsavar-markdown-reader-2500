@@ -6,8 +6,8 @@ const xml = readFileSync(manifest, "utf8");
 const activity = /<activity\b[^>]*android:name="\.MainActivity"[^>]*>[\s\S]*?<\/activity>/;
 if (!activity.test(xml)) throw new Error("Cannot locate the Tauri launcher activity");
 
-const filters = `
-            <!-- Shahsavar Open With -->
+const managedFilters = /<!-- Shahsavar Open With -->\s*<intent-filter>[\s\S]*?<\/intent-filter>\s*<intent-filter>[\s\S]*?<\/intent-filter>/;
+const filters = `<!-- Shahsavar Open With -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -21,14 +21,12 @@ const filters = `
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="content" android:host="*" android:mimeType="application/octet-stream" />
-                <data android:pathPattern=".*\\\\.md" />
-                <data android:pathPattern=".*\\\\.markdown" />
-            </intent-filter>
-        `;
-if (!xml.includes("<!-- Shahsavar Open With -->")) {
-  writeFileSync(manifest, xml.replace(activity, block => block.replace("</activity>", filters + "</activity>")));
-}
+                <data android:scheme="content" android:mimeType="application/octet-stream" />
+            </intent-filter>`;
+const updated = xml.replace(activity, block => managedFilters.test(block)
+  ? block.replace(managedFilters, filters)
+  : block.replace("</activity>", `    ${filters}\n        </activity>`));
+if (updated !== xml) writeFileSync(manifest, updated);
 const dest = new URL("java/ir/markdownreader/openwith/", main);
 mkdirSync(dest, { recursive: true });
 copyFileSync(new URL("./MarkdownPlugin.kt", import.meta.url), new URL("MarkdownPlugin.kt", dest));

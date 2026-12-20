@@ -49,3 +49,28 @@ test("Open With handles launch and subsequent documents", async ({ page }) => {
   await expect(page.locator("#status")).not.toBeEmpty();
   await expect(heading).toHaveText("Second");
 });
+
+test("an empty notification does not discard an Open With document already being read", async ({ page }) => {
+  await page.addInitScript(() => {
+    let reads = 0;
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        invoke: async (name: string) => {
+          if (name !== "take_markdown" || ++reads > 1) return [];
+          return new Promise(resolve => {
+            window.addEventListener("finish-test-read", () => resolve(["first.md", "# First"]), { once: true });
+            document.documentElement.dataset.testReading = "true";
+          });
+        },
+      },
+    });
+  });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-test-reading", "true");
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("markdown-intent"));
+    window.dispatchEvent(new Event("finish-test-read"));
+  });
+  await expect(page.locator("#preview h1")).toHaveText("First");
+});

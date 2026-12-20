@@ -32,6 +32,11 @@
 !/tests/
 /tests/*
 !/tests/*.spec.ts
+!/tests/android/
+/tests/android/*
+!/tests/android/AndroidManifest.xml
+!/tests/android/OpenWithFixture.java
+!/tests/android/open-with.sh
 !/tests/macos-launch-smoke.swift
 !/src/
 /src/*
