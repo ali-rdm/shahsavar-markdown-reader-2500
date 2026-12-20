@@ -7,11 +7,16 @@ build_tools="$ANDROID_HOME/build-tools/35.0.0"
 android_jar="$ANDROID_HOME/platforms/android-35/android.jar"
 fixture="$PWD/tests/android"
 work=$(mktemp -d)
+export ANDROID_AVD_HOME="$work/avd"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+mkdir "$ANDROID_AVD_HOME"
 trap 'status=$?; if (( status != 0 )); then cat "$work/emulator.log" 2>/dev/null || true; adb shell cat /sdcard/open-with.xml || true; adb logcat -d -t 350 || true; fi; adb emu kill || true; exit "$status"' EXIT
 
-"$sdk_tools/sdkmanager" "emulator" "$image" "platforms;android-35" "build-tools;35.0.0"
+"$sdk_tools/sdkmanager" "platform-tools" "emulator" "$image" "platforms;android-35" "build-tools;35.0.0"
 sudo chmod a+rw /dev/kvm
-echo no | "$sdk_tools/avdmanager" create avd --force --name shahsavar-test --package "$image"
+"$sdk_tools/avdmanager" create avd --force --name shahsavar-test --package "$image" \
+  --path "$ANDROID_AVD_HOME/shahsavar-test.avd" <<< no
+test -f "$ANDROID_AVD_HOME/shahsavar-test.ini"
 "$ANDROID_HOME/emulator/emulator" -avd shahsavar-test -no-window -no-audio -no-boot-anim \
   -no-snapshot -gpu swiftshader_indirect >"$work/emulator.log" 2>&1 &
 
